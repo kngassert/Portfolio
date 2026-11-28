@@ -31,3 +31,5 @@ warming_levels_mergetime_ISIMIP.py:<br>
 
 wbgt_NWS.ipynb:<br>
 - Jupyter Notebook to calculate Wet Bulb Globe Temperatures for a location over multiple time periods.
+
+Interactive map of 2019 global lightning density: https://kngassert.github.io/2019-Global-Lightning-Density/
