@@ -11,7 +11,7 @@ Daymet_download_data_latlonbox.py, daymet_functions.py:<br>
 distribution_plot_multiple_cities_Daymet.ipynb:<br> 
 - Jupyter Notebook to create temperature distribution plots for multiple locations and time periods.
 
-Eudora_TES_RHB_map.png:<br>
+TES_RHB_map.png:<br>
 - Maps depicting Tree Equity Scores and Relative Heat Burden for the town of Eudora, Arkansas.
 
 Gassert_AGUpresentation.pdf:<br>
