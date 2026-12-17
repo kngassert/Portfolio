@@ -2,7 +2,7 @@
 Brazil_fire_burn_area_forest_loss_biomass.png:<br>
 - Maps depicting spatial patterns among fire activity (burned area), deforestation, and woody biomass in Brazil.
 
-download_data_latlonbox.py, grid_functions.py:<br> 
+download_gridded_data.py, grid_functions.py:<br> 
 - Scripts to download and prep gridded NETCDF data.
 
 distribution_plot_multiple_cities.ipynb:<br> 
