@@ -15,7 +15,7 @@ cdo = Cdo()
 cdo.debug = True
 
 ###
-def daymet_gee_daily2yearly(var_name, year, fn_list, save_fn, dates):
+def data_gee_daily2yearly(var_name, year, fn_list, save_fn, dates):
     '''    
     Merge daily GEE files into a one-year file.
 
@@ -36,14 +36,14 @@ def daymet_gee_daily2yearly(var_name, year, fn_list, save_fn, dates):
         (One-year file is saved.)
     '''
     
-    gee_var = 'Band1'  # default var name for Daymet GEE data
+    gee_var = 'Band1'  # default var name for GEE data
 
     time_units = 'days since 1850-01-01 00:00:00'
 
     data_year_list = []
 
-    daymet_proj = '+proj=lcc +lat_0=42.5 +lon_0=-100 +lat_1=25 +lat_2=60 +x_0=0 +y_0=0 +datum=NAD83 +units=m +no_defs +type=crs'
-    t = Transformer.from_crs(daymet_proj, 'epsg:4326', always_xy=True)
+    data_proj = '+proj=lcc +lat_0=42.5 +lon_0=-100 +lat_1=25 +lat_2=60 +x_0=0 +y_0=0 +datum=NAD83 +units=m +no_defs +type=crs'
+    t = Transformer.from_crs(data_proj, 'epsg:4326', always_xy=True)
 
     for fn in fn_list:
         fn_load = Dataset(fn, 'r')
@@ -51,7 +51,7 @@ def daymet_gee_daily2yearly(var_name, year, fn_list, save_fn, dates):
         data_units = fn_load.variables[gee_var].units
         data_year_list.append(data)
 
-        if fn == fn_list[-1]:  # gee Daymet data doesn't come with latlons?!, so we'll create them here
+        if fn == fn_list[-1]:  # gee data doesn't come with latlons?!, so we'll create them here
             x = fn_load.variables['x'][:]
             y = fn_load.variables['y'][:]
             xx, yy = np.meshgrid(x, y)
@@ -73,9 +73,9 @@ def daymet_gee_daily2yearly(var_name, year, fn_list, save_fn, dates):
 ###
 
 
-def downloadDaymetLatLonBox(var, loc, region, year, lon1, lon2, lat1, lat2):
+def downloadLatLonBox(var, loc, region, year, lon1, lon2, lat1, lat2):
     '''
-    Download a site-specific lat/lon box of Daymet data for a specified variable and year.
+    Download a site-specific lat/lon box of gridded data for a specified variable and year.
 
     Parameters
     ----------
@@ -84,7 +84,7 @@ def downloadDaymetLatLonBox(var, loc, region, year, lon1, lon2, lat1, lat2):
     loc : str
         Location of site-specific lat/lon box. Becomes prefix for saved data filename.
     region : str
-        Daymet region dataset ('na', 'pr', 'hi').
+        Data region dataset ('na', 'pr', 'hi').
     year : int
         Year for data download.
     lon1 : float
@@ -109,7 +109,7 @@ def downloadDaymetLatLonBox(var, loc, region, year, lon1, lon2, lat1, lat2):
 
     print(f'\nDownloading {var} data for {year}')
     downloaded_filename = wget.download(f'https://thredds.daac.ornl.gov/thredds/ncss/grid/ornldaac/2129/daymet_v4_daily_{region}_{var}_{year}.nc?var=lat&var=lon&var={var}&north={lat2}&west={lon1}&east={lon2}&south={lat1}&horizStride=1&time_start={year}-01-01T12:00:00Z&time_end={year}-12-{end_day}T12:00:00Z&timeStride=1&accept=netcdf',
-                                 out = f'{loc}_{var}_daymet_{region}_v4_daily_{year}.nc')
+                                 out = f'{loc}_{var}_{region}_v4_daily_{year}.nc')
     
     return downloaded_filename
 
@@ -117,10 +117,9 @@ def downloadDaymetLatLonBox(var, loc, region, year, lon1, lon2, lat1, lat2):
 ###
 
 
-def downloadDaymetGee(var, loc, region, year, lon1, lon2, lat1, lat2):
+def downloadGee(var, loc, region, year, lon1, lon2, lat1, lat2):
     '''
-    Download a site-specific lat/lon box of Daymet data for a specified variable and year from Google Earth Engine
-    https://developers.google.com/earth-engine/datasets/catalog/NASA_ORNL_DAYMET_V4#bands.
+    Download a site-specific lat/lon box of data for a specified variable and year from Google Earth Engine.
     
     Parameters
     ----------
@@ -129,7 +128,7 @@ def downloadDaymetGee(var, loc, region, year, lon1, lon2, lat1, lat2):
     loc : str
         Location of site-specific lat/lon box. Becomes prefix for saved data filename.
     region : str
-        Daymet region dataset ('na', 'pr', 'hi').
+        Data region dataset ('na', 'pr', 'hi').
     year : int
         Year for data download.
     lon1 : float
@@ -170,15 +169,15 @@ def downloadDaymetGee(var, loc, region, year, lon1, lon2, lat1, lat2):
     for dt in dates:
         ee_im = ee.Image(f'{collection}/{dt.strftime("%Y%m%d")}').select(f'{var}')
         im = gd.MaskedImage(ee_im)                                  
-        im.download(f'{loc}_{var}_Daymet_daily_raw_{dt.strftime("%Y%m%d")}.tif', region=latlonbox)
+        im.download(f'{loc}_{var}_daily_raw_{dt.strftime("%Y%m%d")}.tif', region=latlonbox)
 
-        gdal.Translate(f'{loc}_{var}_Daymet_daily_raw_{dt.strftime("%Y%m%d")}.nc', f'{loc}_{var}_Daymet_daily_raw_{dt.strftime("%Y%m%d")}.tif', bandList=[1], format='NetCDF')
-        os.remove(f'{loc}_{var}_Daymet_daily_raw_{dt.strftime("%Y%m%d")}.tif')
+        gdal.Translate(f'{loc}_{var}_daily_raw_{dt.strftime("%Y%m%d")}.nc', f'{loc}_{var}_daily_raw_{dt.strftime("%Y%m%d")}.tif', bandList=[1], format='NetCDF')
+        os.remove(f'{loc}_{var}_daily_raw_{dt.strftime("%Y%m%d")}.tif')
         
-    fn_list = glob.glob(f'{loc}_{var}_Daymet_daily_raw_{year}*.nc')
-    save_fn = f'{loc}_{var}_daymet_{region}_v4_daily_{year}.nc'
+    fn_list = glob.glob(f'{loc}_{var}_daily_raw_{year}*.nc')
+    save_fn = f'{loc}_{var}_{region}_v4_daily_{year}.nc'
     
-    daymet_gee_daily2yearly(var, year, fn_list, save_fn, dates)
+    data_gee_daily2yearly(var, year, fn_list, save_fn, dates)
 
     for fn in fn_list:
         os.remove(fn)
@@ -232,7 +231,7 @@ def closestNumberDivisible(n, m):
 
 def regrid2latlon(nc_file, output_fn, min_grid_resolution, grid_file_descriptor) :
     '''
-    Regrid Daymet Lambert Conformal Conic data to regular latlon grid.    
+    Regrid Lambert Conformal Conic data to regular latlon grid.    
 
     Parameters
     ----------
@@ -434,18 +433,18 @@ def cdoRemap(input_filename, output_filename, grid_filename, remap_method, optio
 #####
 
 
-def loadDaymetDims(nc_file, year):
+def loadDims(nc_file, year):
     '''
-    Load Daymet NetCDF file (containing one year of data), return dimension data
+    Load NetCDF file (containing one year of data), return dimension data
     (lats, lons, time).
-    Add extra day to time array for leap years (Daymet has no 12/31 in leap years).
+    Add extra day to time array for leap years (Data has no 12/31 in leap years).
 
     Parameters
     ----------
     nc_file : str
-        Path to Daymet NetCDF file.
+        Path to NetCDF file.
     year : int
-        Year of data included in Daymet NetCDF file.
+        Year of data included in NetCDF file.
 
     Returns
     -------
