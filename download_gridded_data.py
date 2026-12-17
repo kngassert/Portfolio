@@ -2,13 +2,13 @@ from netCDF4 import Dataset
 import metpy.calc as mpcalc
 from metpy.units import units
 import numpy as np
-from daymet_functions import downloadDaymetLatLonBox, downloadDaymetGee, createGridFile, cdoRemap, loadDaymetDims, saveNetCDF, mv2GoogleBucket, mergetime
+from grid_functions import downloadLatLonBox, downloadGee, createGridFile, cdoRemap, loadDims, saveNetCDF, mv2GoogleBucket, mergetime
 from os import path, makedirs, remove
 import glob
 
 years = np.arange(1985, 2014 + 1)  # +1 to last year so it's included
 region = 'na'  # 'na', 'pr', 'hi'
-loc = 'EudoraWilmotAR'
+loc = 'TucsonAZ'
 variables = ['tas', 'hurs', 'rsds']  # if 'hurs' in variables, 'tas' must also be included. If 'tas' in variables, tasmax and tasmin will automatically be included.
 
 tas_units, hurs_units, pr_units, rsds_units = 'K', '%', 'mm', 'W m-2'
@@ -23,7 +23,7 @@ regrid_coarser_bool = True  # if set to True and average resolution of data is c
 grid_file = ''  # pre-existing grid file (or netcdf) to use in remapping. If it doesn't exist, set to '' (emtpy string) and code will create a file based on 'regrid_res'
 
 mounted_bucket_name = '<google_bucket>'
-ready4ba_save_path = f'Daymet/{loc}/ready4ba'
+ready4ba_save_path = f'{loc}/ready4ba'
 
 # specify source for data download:'thredds' or 'gee' -> default data download method should be thredds, but try gee when not working properly. Thredds is set up to work with both 'latlon' and 'lcc' projection but GEE method will regrid to latlon before downloading.
 dl_method = 'gee'
@@ -45,20 +45,20 @@ else:
 for year in years:    
     if 'tas' in variables:
         if dl_method == 'thredds':
-            tmax_wget = downloadDaymetLatLonBox('tmax', loc, region, year, lon1, lon2, lat1, lat2)
-            tmin_wget = downloadDaymetLatLonBox('tmin', loc, region, year, lon1, lon2, lat1, lat2)
+            tmax_wget = downloadLatLonBox('tmax', loc, region, year, lon1, lon2, lat1, lat2)
+            tmin_wget = downloadLatLonBox('tmin', loc, region, year, lon1, lon2, lat1, lat2)
 
         elif dl_method == 'gee':
-            tmax_wget = downloadDaymetGee('tmax', loc, region, year, lon1, lon2, lat1, lat2)
-            tmin_wget = downloadDaymetGee('tmin', loc, region, year, lon1, lon2, lat1, lat2)
+            tmax_wget = downloadGee('tmax', loc, region, year, lon1, lon2, lat1, lat2)
+            tmin_wget = downloadGee('tmin', loc, region, year, lon1, lon2, lat1, lat2)
 
         else:
             print('Error! Data download method not recognized.')
 
         if projection == 'latlon':
             # remap from lcc to latlon grid
-            tmax_fn = f'{loc}_tmax_daymet_{region}_regrid2latlon_{year}.nc'
-            tmin_fn = f'{loc}_tmin_daymet_{region}_regrid2latlon_{year}.nc'
+            tmax_fn = f'{loc}_tmax_{region}_regrid2latlon_{year}.nc'
+            tmin_fn = f'{loc}_tmin_{region}_regrid2latlon_{year}.nc'
 
             if create_gridfile == True:
                 print('creating grid file')
@@ -85,7 +85,7 @@ for year in years:
         tmin_data = tmin_file.variables['tmin'][:]
 
         # prep time info needed to save output .nc
-        lats_input, lons_input, time_input, time_units = loadDaymetDims(tmax_file, year)
+        lats_input, lons_input, time_input, time_units = loadDims(tmax_file, year)
                 
         tmax_file.close()
         tmin_file.close()
@@ -107,8 +107,8 @@ for year in years:
         tas_data = tas_data + 273.15
 
         # save NetCDF
-        save_fn = f'{loc}_tas_daymet_{region}_{year}_ready4ba.nc'
-        description = 'Average temperature calculated from Daymet tmin and tmax with Python.'
+        save_fn = f'{loc}_tas_{region}_{year}_ready4ba.nc'
+        description = 'Average temperature calculated from tmin and tmax with Python.'
         standard_name = 'daily average temperature'
         saveNetCDF(tas_data, 'tas', tas_units, save_fn, description, lats_input, \
                    lons_input, time_input, time_units, standard_name, projection)
@@ -117,8 +117,8 @@ for year in years:
         print('\ncalculating tasrange')
         tasrange_data = tmax_data - tmin_data
 
-        save_fn = f'{loc}_tasrange_daymet_{region}_{year}_ready4ba.nc'
-        description = 'Tasrange calculated from Daymet temperature data with Python.'
+        save_fn = f'{loc}_tasrange_{region}_{year}_ready4ba.nc'
+        description = 'Tasrange calculated from temperature data with Python.'
         standard_name = 'temperature range'
         saveNetCDF(tasrange_data, 'tasrange', tas_units, save_fn, description, lats_input, \
                    lons_input, time_input, time_units, standard_name, projection)
@@ -127,8 +127,8 @@ for year in years:
         print('\ncalculating tasskew')
         tasskew_data = (tas_data - tmin_data) / tasrange_data
 
-        save_fn = f'{loc}_tasskew_daymet_{region}_{year}_ready4ba.nc'
-        description = 'Tasskew calculated from Daymet temperature data with Python.'
+        save_fn = f'{loc}_tasskew_{region}_{year}_ready4ba.nc'
+        description = 'Tasskew calculated from temperature data with Python.'
         standard_name = 'temperature skew'
         saveNetCDF(tasskew_data, 'tasskew', tas_units, save_fn, description, lats_input, \
                    lons_input, time_input, time_units, standard_name, projection)
@@ -137,17 +137,17 @@ for year in years:
 ###
     if 'hurs' in variables:
         if dl_method == 'thredds':
-            vp_wget = downloadDaymetLatLonBox('vp', loc, region, year, lon1, lon2, lat1, lat2)
+            vp_wget = downloadLatLonBox('vp', loc, region, year, lon1, lon2, lat1, lat2)
 
         elif dl_method == 'gee':
-            vp_wget = downloadDaymetGee('vp', loc, region, year, lon1, lon2, lat1, lat2)
+            vp_wget = downloadGee('vp', loc, region, year, lon1, lon2, lat1, lat2)
 
         else:
             print('Error! Data download method not recognized.')
 
         if projection == 'latlon':
             # remap from lcc to latlon grid
-            vp_fn = f'{loc}_vp_daymet_{region}_regrid2latlon_{year}.nc'
+            vp_fn = f'{loc}_vp_{region}_regrid2latlon_{year}.nc'
 
             if create_gridfile == True:
                 print('creating grid file')
@@ -166,7 +166,7 @@ for year in years:
         ea = vp_file.variables['vp'][:]
 
         # prep info needed to save output .nc
-        lats_input, lons_input, time_input, time_units = loadDaymetDims(vp_file, year)
+        lats_input, lons_input, time_input, time_units = loadDims(vp_file, year)
 
         vp_file.close()
 
@@ -182,8 +182,8 @@ for year in years:
         hurs_data = (ea / es) * 100
         
         # save NetCDF
-        save_fn = f'{loc}_hurs_daymet_{region}_{year}_ready4ba.nc'
-        description = 'Average relative humidity calculated from Daymet tas (average of tmin and tmax) and vp with MetPy.'
+        save_fn = f'{loc}_hurs_{region}_{year}_ready4ba.nc'
+        description = 'Average relative humidity calculated from tas (average of tmin and tmax) and vp with MetPy.'
         standard_name = 'average relative humidity'
         saveNetCDF(hurs_data, 'hurs', hurs_units, save_fn, description, lats_input, \
                    lons_input, time_input, time_units, standard_name, projection)
@@ -192,15 +192,15 @@ for year in years:
 ###
     if 'pr' in variables:
         if dl_method == 'thredds':
-            pr_wget = downloadDaymetLatLonBox('prcp', loc, region, year, lon1, lon2, lat1, lat2)    
+            pr_wget = downloadLatLonBox('prcp', loc, region, year, lon1, lon2, lat1, lat2)    
         elif dl_method == 'gee':
-            pr_wget = downloadDaymetGee('prcp', loc, region, year, lon1, lon2, lat1, lat2)
+            pr_wget = downloadGee('prcp', loc, region, year, lon1, lon2, lat1, lat2)
         else:
             print('Error! Data download method not recognized.')
 
         if projection == 'latlon':
             # remap from lcc to latlon grid
-            pr_fn = f'{loc}_pr_daymet_{region}_regrid2latlon_{year}.nc'
+            pr_fn = f'{loc}_pr_{region}_regrid2latlon_{year}.nc'
 
             if create_gridfile == True:
                 print('creating grid file')
@@ -219,7 +219,7 @@ for year in years:
         pr_data = pr_file.variables['prcp'][:]
 
         # prep info needed to save output .nc
-        lats_input, lons_input, time_input, time_units = loadDaymetDims(pr_file, year)
+        lats_input, lons_input, time_input, time_units = loadDims(pr_file, year)
 
         pr_file.close()
 
@@ -228,8 +228,8 @@ for year in years:
             pr_data = np.ma.concatenate((pr_data, pr_dec30_layer), axis=0)
 
         # save NetCDF
-        save_fn = f'{loc}_pr_daymet_{region}_{year}_ready4ba.nc'  # use 'pr' instead of 'prcp' for ISIMIP BASD scripts
-        description = 'Precipitation data from Daymet.'
+        save_fn = f'{loc}_pr_{region}_{year}_ready4ba.nc'  # use 'pr' instead of 'prcp' for ISIMIP BASD scripts
+        description = 'Precipitation data.'
         standard_name = 'precipitation'
         saveNetCDF(pr_data, 'pr', pr_units, save_fn, description, lats_input, \
                    lons_input, time_input, time_units, standard_name, projection)
@@ -238,20 +238,20 @@ for year in years:
 ###
     if 'rsds' in variables:
         if dl_method == 'thredds':
-            srad_wget = downloadDaymetLatLonBox('srad', loc, region, year, lon1, lon2, lat1, lat2)
-            dayl_wget = downloadDaymetLatLonBox('dayl', loc, region, year, lon1, lon2, lat1, lat2)
+            srad_wget = downloadLatLonBox('srad', loc, region, year, lon1, lon2, lat1, lat2)
+            dayl_wget = downloadLatLonBox('dayl', loc, region, year, lon1, lon2, lat1, lat2)
 
         elif dl_method == 'gee':
-            srad_wget = downloadDaymetGee('srad', loc, region, year, lon1, lon2, lat1, lat2)
-            dayl_wget = downloadDaymetGee('dayl', loc, region, year, lon1, lon2, lat1, lat2)
+            srad_wget = downloadGee('srad', loc, region, year, lon1, lon2, lat1, lat2)
+            dayl_wget = downloadGee('dayl', loc, region, year, lon1, lon2, lat1, lat2)
 
         else:
             print('Error! Data download method not recongized.')
 
         if projection == 'latlon':
             # remap from lcc to latlon grid
-            srad_fn = f'{loc}_srad_daymet_{region}_regrid2latlon_{year}.nc'
-            dayl_fn = f'{loc}_dayl_daymet_{region}_regrid2latlon_{year}.nc'
+            srad_fn = f'{loc}_srad_{region}_regrid2latlon_{year}.nc'
+            dayl_fn = f'{loc}_dayl_{region}_regrid2latlon_{year}.nc'
 
             if create_gridfile == True:
                 print('creating grid file')
@@ -276,7 +276,7 @@ for year in years:
         dayl = dayl_file.variables['dayl'][:]
 
         # prep info needed to save output .nc
-        lats_input, lons_input, time_input, time_units = loadDaymetDims(srad_file, year)
+        lats_input, lons_input, time_input, time_units = loadDims(srad_file, year)
 
         srad_file.close()
         dayl_file.close()
@@ -292,8 +292,8 @@ for year in years:
         rsds_data = srad * dayl / 86400
 
         # save NetCDF
-        save_fn = f'{loc}_rsds_daymet_{region}_{year}_ready4ba.nc'
-        description = 'Surface downwelling shortwave radiation calculated from Daymet srad and dayl using Python (rsds = srad * dayl / 86400).'
+        save_fn = f'{loc}_rsds_{region}_{year}_ready4ba.nc'
+        description = 'Surface downwelling shortwave radiation calculated from srad and dayl using Python (rsds = srad * dayl / 86400).'
         standard_name = 'surface downwelling shortwave radiation'
         saveNetCDF(rsds_data, 'rsds', rsds_units, save_fn, description, lats_input, \
                    lons_input, time_input, time_units, standard_name, projection)
@@ -310,33 +310,33 @@ else:
 for var in variables:
     # Upload 'ready4ba' data to Google Cloud Bucket
     if len(years) > 1:  # merge single year files
-        yr_filename = f'{loc}_{var}_daymet_{region}_????_ready4ba.nc'
-        yrs_filename = f'{loc}_{var}_daymet_{region}_{years[0]}-{years[-1]}_ready4ba.nc'
+        yr_filename = f'{loc}_{var}_{region}_????_ready4ba.nc'
+        yrs_filename = f'{loc}_{var}_{region}_{years[0]}-{years[-1]}_ready4ba.nc'
         mergetime(yr_filename, yrs_filename)
     else:  # only one year, so no merge necessary
-        yrs_filename = f'{loc}_{var}_daymet_{region}_{years[0]}_ready4ba.nc'
+        yrs_filename = f'{loc}_{var}_{region}_{years[0]}_ready4ba.nc'
     mv2GoogleBucket(yrs_filename, mounted_bucket_name, ready4ba_save_path, creds)    
     
     if var == 'tas':
         # upload 'ready4ba' tasrange and tasskew too            
         for var2 in ['tasrange', 'tasskew']:
             if len(years) > 1:
-                yr_filename = f'{loc}_{var2}_daymet_{region}_????_ready4ba.nc'
-                yrs_filename = f'{loc}_{var2}_daymet_{region}_{years[0]}-{years[-1]}_ready4ba.nc'
+                yr_filename = f'{loc}_{var2}_{region}_????_ready4ba.nc'
+                yrs_filename = f'{loc}_{var2}_{region}_{years[0]}-{years[-1]}_ready4ba.nc'
                 mergetime(yr_filename, yrs_filename)
             else:
-                yrs_filename = f'{loc}_{var2}_daymet_{region}_{years[0]}_ready4ba.nc'
+                yrs_filename = f'{loc}_{var2}_{region}_{years[0]}_ready4ba.nc'
             mv2GoogleBucket(yrs_filename, mounted_bucket_name, ready4ba_save_path, creds)    
 
 # remove data files from current working directory (files have already been uploaded to Google Cloud bucket)
 if projection == 'latlon':
-    files2remove = glob.glob(f'{loc}_*_daymet_{region}_regrid2latlon_*.nc')
+    files2remove = glob.glob(f'{loc}_*_{region}_regrid2latlon_*.nc')
 
     # move grid file to Google Cloud
     mv2GoogleBucket(grid_file, mounted_bucket_name, ready4ba_save_path, creds)
     remove(grid_file)
 else:
-    files2remove = glob.glob(f'{loc}_*_daymet_{region}_v4_daily_*.nc')
+    files2remove = glob.glob(f'{loc}_*_{region}_v4_daily_*.nc')
 
 for file in files2remove:
     try:
@@ -345,7 +345,7 @@ for file in files2remove:
         print(f'Error deleting {file}')
         pass
 
-files2remove = glob.glob(f'{loc}_*_daymet_*_ready4ba.nc')
+files2remove = glob.glob(f'{loc}_*_*_ready4ba.nc')
 for file in files2remove:
     try:
         remove(file)
