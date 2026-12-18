@@ -20,8 +20,8 @@ GassertPosterSEDAAG.pdf:<br>
 Plains_fire_danger.png:<br>
 - Maps depicting Fire Danger levels for Plains states in the U.S. for two time periods.
 
-histograms.ipynb:<br>
-- Jupyter Notebook to create histograms detailing changes in the extreme tail-end of a distribution.
+tail_end_distribution_histograms.ipynb:<br>
+- Jupyter Notebook to create histograms detailing changes in the extreme tail-end of a distribution over multiple time periods.
 
 wbgt_NWS.ipynb:<br>
 - Jupyter Notebook to calculate Wet Bulb Globe Temperatures.
